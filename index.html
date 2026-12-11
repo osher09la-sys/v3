@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bedrock Mod Maker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{font-family:system-ui;background:#15151f;color:#eee;margin:0;padding:16px;padding-bottom:40px}
+  h1{font-size:1.2rem;text-align:center;margin:20px 0 6px}
+  .sub{text-align:center;color:#777;font-size:.8rem;margin-bottom:30px}
+  .big-btn{width:100%;padding:20px;border:none;border-radius:14px;background:#2f6fd8;color:#fff;font-size:1.15rem;font-weight:bold;box-shadow:0 4px 0 #1d4a96;cursor:pointer}
+  .big-btn:active{transform:translateY(2px);box-shadow:0 2px 0 #1d4a96}
+  .panel{display:none;margin-top:10px}
+  .panel.open{display:block}
+  .back{background:none;border:none;color:#6c9;font-size:.85rem;padding:0;margin-bottom:10px}
+  label{display:block;margin:14px 0 5px;font-size:.8rem;color:#999}
+  input,select{width:100%;padding:11px;border-radius:9px;border:1px solid #444;background:#2a2a38;color:#fff;font-size:.95rem}
+  .row{display:flex;gap:8px}
+  .row input{flex:1}
+  .actions{display:flex;gap:10px;margin-top:20px}
+  .actions button{flex:1;padding:13px;border:none;border-radius:10px;font-size:.9rem;font-weight:bold}
+  .cancel{background:#333;color:#bbb}
+  .make{background:#4caf50;color:#fff}
+  .note{font-size:.72rem;color:#777;margin-top:12px;line-height:1.5}
+  .prev{width:64px;height:64px;border-radius:8px;background:#111;border:1px solid #333;image-rendering:pixelated;object-fit:contain;margin-top:8px;display:none}
+  .hidden{display:none}
+  .drop-row{display:flex;gap:6px;align-items:center;background:#1a1a24;padding:8px;border-radius:9px;margin-bottom:6px;flex-wrap:wrap}
+  .drop-row input{padding:7px;font-size:.75rem}
+  .drop-row .di{flex:1 1 100%}
+  .drop-row .dn{width:56px}.drop-row .dc{width:56px}
+  .drop-row button{background:#433;color:#f99;border:none;border-radius:6px;padding:7px 10px;font-size:.75rem}
+  .addbtn{width:100%;padding:10px;border-radius:9px;border:1px dashed #4caf50;background:transparent;color:#6c9;font-size:.8rem;margin-top:4px}
+  .card{background:#232330;border:1px solid #333;border-radius:12px;padding:12px;margin-bottom:10px}
+  .card-head{display:flex;justify-content:space-between;align-items:center}
+  .card-title{font-weight:600;font-size:.95rem}
+  .card-type{font-size:.7rem;color:#6c9;background:#1a2a20;padding:2px 8px;border-radius:20px}
+  .thumb{width:34px;height:34px;border-radius:6px;background:#111;border:1px solid #333;image-rendering:pixelated;margin-right:8px}
+  .card-actions{display:flex;gap:8px;margin-top:10px}
+  .card-actions button{flex:1;padding:8px;border-radius:8px;border:none;font-size:.8rem}
+  .edit{background:#345;color:#adf}.del{background:#433;color:#f99}
+  .empty{text-align:center;color:#555;padding:30px 10px;font-size:.85rem}
+  .fab{position:fixed;bottom:20px;left:16px;right:16px;display:flex;gap:10px}
+  .fab button{flex:1;padding:15px;border:none;border-radius:12px;font-size:.95rem;font-weight:bold;color:#fff}
+  .add{background:#4caf50}.exp{background:#2f6fd8}.exp:disabled{background:#333;color:#666}
+  .overlay{position:fixed;inset:0;background:#000c;display:none;align-items:flex-end;z-index:10}
+  .overlay.open{display:flex}
+  .sheet{background:#1e1e2b;width:100%;border-radius:18px 18px 0 0;padding:20px;max-height:92vh;overflow-y:auto}
+  .sheet h2{font-size:1rem;margin:0 0 16px}
+  .grid-wrap{display:flex;justify-content:center;margin:16px 0}
+  .craft-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#2a2a38;padding:10px;border-radius:12px}
+  .slot{width:60px;height:60px;background:#1a1a24;border:2px dashed #3a3a4a;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:.55rem;color:#666;text-align:center;padding:2px;overflow:hidden}
+  .slot.filled{border-style:solid;border-color:#4caf50;background:#1e2a20;color:#9fd}
+  .result-wrap{display:flex;align-items:center;justify-content:center;gap:16px;margin:10px 0 4px}
+  .arrow{font-size:1.6rem;color:#555}
+  .result-slot{width:70px;height:70px;background:#1a1a24;border:2px solid #4caf50;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:.55rem;color:#9fd;text-align:center;padding:3px;word-break:break-all}
+  .picker-item{padding:12px;border-bottom:1px solid #2a2a38;font-size:.85rem;cursor:pointer}
+</style>
+</head>
+<body>
+
+<h1>🧱 Bedrock Mod Maker</h1>
+<div class="sub">Everything behind one button.</div>
+
+<button class="big-btn" id="startBtn" onclick="openMain()">Create a Mod!</button>
+
+<!-- MAIN LIST -->
+<div class="panel" id="mainPanel">
+  <button class="back" onclick="closeMain()">← Back</button>
+  <div id="list"><div class="empty">Nothing yet — tap + Add Element</div></div>
+  <div class="fab">
+    <button class="add" onclick="openEditor()">+ Add Element</button>
+    <button class="exp" id="expBtn" onclick="exportAddon()" disabled>Export .mcaddon</button>
+  </div>
+</div>
+
+<!-- EDITOR -->
+<div class="overlay" id="overlay">
+  <div class="sheet">
+    <h2 id="sheetTitle">New Element</h2>
+
+    <label>Type</label>
+    <select id="f_type" onchange="updateFields()">
+      <option value="item">Item</option>
+      <option value="food">Food</option>
+      <option value="tool">Tool</option>
+      <option value="armor">Armor</option>
+      <option value="block">Block</option>
+      <option value="recipe">Recipe</option>
+      <option value="entity">Entity</option>
+    </select>
+
+    <label>Display Name</label><input id="f_name" placeholder="Ruby">
+    <label>ID (lowercase)</label><input id="f_id" placeholder="ruby">
+    <label>Namespace</label><input id="f_ns" value="myaddon">
+
+    <label>Texture (PNG)</label>
+    <input id="f_tex" type="file" accept="image/png" onchange="loadTexture(event)">
+    <img id="texPreview" class="prev">
+
+    <div id="grp_food" class="hidden">
+      <label>Nutrition</label><input id="f_nutrition" type="number" value="4">
+      <label>Saturation</label>
+      <select id="f_saturation"><option value="low">Low</option><option value="normal" selected>Normal</option><option value="high">High</option></select>
+    </div>
+
+    <div id="grp_tool" class="hidden">
+      <label>Tool Type</label>
+      <select id="f_tooltype"><option value="sword">Sword</option><option value="pickaxe">Pickaxe</option><option value="axe">Axe</option><option value="shovel">Shovel</option><option value="hoe">Hoe</option></select>
+      <label>Material</label>
+      <select id="f_material"><option>wood</option><option>stone</option><option>iron</option><option>gold</option><option>diamond</option><option>netherite</option></select>
+    </div>
+
+    <div id="grp_armor" class="hidden">
+      <label>Armor Slot</label>
+      <select id="f_slot"><option value="helmet">Helmet</option><option value="chestplate">Chestplate</option><option value="leggings">Leggings</option><option value="boots">Boots</option></select>
+      <label>Protection</label><input id="f_prot" type="number" value="3">
+    </div>
+
+    <div id="grp_block" class="hidden">
+      <label>Generation</label>
+      <select id="f_gen"><option value="none">None</option><option value="overworld">Overworld</option><option value="nether">Nether</option><option value="end">End</option></select>
+      <label>Y Range</label>
+      <div class="row"><input id="f_gen_min" type="number" value="-64"><input id="f_gen_max" type="number" value="64"></div>
+      <label>Ores per chunk</label><input id="f_gen_freq" type="number" value="8">
+      <label>Custom Drops</label>
+      <div id="dropsList"></div>
+      <button class="addbtn" onclick="addDrop()">+ Add Drop</button>
+    </div>
+
+    <div id="grp_recipe" class="hidden">
+      <label>Shaped Recipe — tap a slot</label>
+      <div class="grid-wrap"><div class="craft-grid" id="craftGrid"></div></div>
+      <div class="result-wrap"><span class="arrow">→</span><div class="result-slot" id="resultSlot" onclick="pickResult()">tap</div></div>
+      <div class="row" style="margin-top:10px"><span style="font-size:.8rem;color:#999;flex:1">Result count:</span><input id="f_count" type="number" value="1" style="width:90px"></div>
+    </div>
+
+    <div id="grp_entity" class="hidden">
+      <label>Health</label><input id="f_health" type="number" value="20">
+      <label>Speed</label><input id="f_speed" type="number" step="0.01" value="0.25">
+      <label>Hostile?</label><select id="f_hostile"><option value="false">Passive</option><option value="true">Hostile</option></select>
+    </div>
+
+    <div class="actions">
+      <button class="cancel" onclick="closeEditor()">Cancel</button>
+      <button class="make" onclick="saveElement()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- PICKER -->
+<div class="overlay" id="pickerOverlay">
+  <div class="sheet">
+    <h2>Pick an item</h2>
+    <label>Search</label><input id="pickerSearch" placeholder="search..." oninput="renderPicker()">
+    <div id="pickerList" style="margin-top:12px"></div>
+    <div class="actions">
+      <button class="cancel" onclick="closePicker()">Close</button>
+      <button class="make" style="background:#933" onclick="clearSlot()">Clear Slot</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let elements = JSON.parse(localStorage.getItem('bedrock_elements') || '[]');
+let editingIndex = -1;
+let grid = Array(9).fill(null);
+let drops = [];
+let pickTarget = -1;
+let pendingTexture = null;
+
+const VANILLA = [
+  'minecraft:stick','minecraft:iron_ingot','minecraft:gold_ingot','minecraft:diamond','minecraft:emerald',
+  'minecraft:redstone','minecraft:coal','minecraft:iron_nugget','minecraft:gold_nugget','minecraft:copper_ingot',
+  'minecraft:netherite_ingot','minecraft:quartz','minecraft:lapis_lazuli','minecraft:amethyst_shard',
+  'minecraft:flint','minecraft:string','minecraft:leather','minecraft:feather','minecraft:paper','minecraft:book',
+  'minecraft:gunpowder','minecraft:bone','minecraft:bone_meal','minecraft:sugar','minecraft:wheat',
+  'minecraft:oak_planks','minecraft:cobblestone','minecraft:stone','minecraft:deepslate','minecraft:glass',
+  'minecraft:sand','minecraft:gravel','minecraft:dirt','minecraft:iron_block','minecraft:gold_block',
+  'minecraft:diamond_block','minecraft:emerald_block','minecraft:copper_block','minecraft:netherite_block',
+  'minecraft:coal_block','minecraft:quartz_block','minecraft:white_wool','minecraft:red_wool',
+  'minecraft:blue_wool','minecraft:green_wool','minecraft:yellow_wool','minecraft:black_wool',
+  'minecraft:slime_ball','minecraft:magma_cream','minecraft:blaze_rod','minecraft:blaze_powder',
+  'minecraft:ghast_tear','minecraft:nether_wart','minecraft:glowstone_dust','minecraft:torch',
+  'minecraft:lantern','minecraft:glowstone','minecraft:sea_lantern','minecraft:ender_pearl',
+  'minecraft:ender_eye','minecraft:clay_ball','minecraft:brick','minecraft:nether_brick',
+  'minecraft:apple','minecraft:golden_apple','minecraft:bread','minecraft:cookie','minecraft:egg',
+  'minecraft:rotten_flesh','minecraft:spider_eye','minecraft:carrot','minecraft:potato',
+  'minecraft:baked_potato','minecraft:beetroot','minecraft:obsidian','minecraft:netherrack',
+  'minecraft:end_stone','minecraft:prismarine_shard','minecraft:prismarine_crystals',
+  'minecraft:nautilus_shell','minecraft:heart_of_the_sea','minecraft:echo_shard'
+];
+
+function save(){ localStorage.setItem('bedrock_elements', JSON.stringify(elements)); }
+
+function openMain(){ $('mainPanel').classList.add('open'); $('startBtn').style.display='none'; render(); }
+function closeMain(){ $('mainPanel').classList.remove('open'); $('startBtn').style.display='block'; }
+
+function updateFields(){
+  const t = $('f_type').value;
+  for(const g of ['food','tool','armor','block','recipe','entity']) $('grp_'+g).classList.toggle('hidden', g!==t);
+  if(t==='recipe') renderGrid();
+}
+
+function loadTexture(ev){
+  const f = ev.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = e => { pendingTexture = e.target.result; const p=$('texPreview'); p.src=pendingTexture; p.style.display='block'; };
+  r.readAsDataURL(f);
+}
+
+function renderGrid(){
+  $('craftGrid').innerHTML = grid.map((c,i)=> c
+    ? `<div class="slot filled" onclick="pickFor(${i})">${c.item.split(':').pop()}</div>`
+    : `<div class="slot" onclick="pickFor(${i})">tap</div>`).join('');
+}
+
+function renderDrops(){
+  $('dropsList').innerHTML = drops.map((d,i)=>`
+    <div class="drop-row">
+      <input class="di" placeholder="minecraft:item" value="${d.item||''}" oninput="drops[${i}].item=this.value">
+      <input class="dn" type="number" value="${d.min??1}" oninput="drops[${i}].min=+this.value" placeholder="min">
+      <input class="dc" type="number" value="${d.max??1}" oninput="drops[${i}].max=+this.value" placeholder="max">
+      <input class="dc" type="number" value="${d.chance??100}" oninput="drops[${i}].chance=+this.value" placeholder="%">
+      <button onclick="removeDrop(${i})">✕</button>
+    </div>`).join('');
+}
+function addDrop(){ drops.push({item:'',min:1,max:1,chance:100}); renderDrops(); }
+function removeDrop(i){ drops.splice(i,1); renderDrops(); }
+
+function pickFor(i){ pickTarget=i; $('pickerSearch').value=''; renderPicker(); $('pickerOverlay').classList.add('open'); }
+function pickResult(){ pickTarget=-1; $('pickerSearch').value=''; renderPicker(); $('pickerOverlay').classList.add('open'); }
+function closePicker(){ $('pickerOverlay').classList.remove('open'); }
+function clearSlot(){ if(pickTarget===-1) $('resultSlot').textContent='tap'; else { grid[pickTarget]=null; renderGrid(); } closePicker(); }
+function allPickable(){ const own = elements.filter(e=>['item','food','tool','armor','block'].includes(e.type)).map(e=>e.ns+':'+e.id); return [...new Set([...own,...VANILLA])]; }
+function renderPicker(){
+  const q = $('pickerSearch').value.toLowerCase();
+  $('pickerList').innerHTML = allPickable().filter(x=>x.includes(q)).map(x=>`<div class="picker-item" onclick="choose('${x}')">${x}</div>`).join('') || '<div style="color:#666;padding:12px">no matches</div>';
+}
+function choose(item){ if(pickTarget===-1) $('resultSlot').textContent=item; else { grid[pickTarget]={item}; renderGrid(); } closePicker(); }
+
+function openEditor(i){
+  editingIndex = i ?? -1;
+  $('sheetTitle').textContent = i>=0?'Edit':'New Element';
+  const e = i>=0 ? elements[i] : {type:'item',name:'',id:'',ns:'myaddon',extra:{}};
+  $('f_type').value = e.type; $('f_name').value = e.name; $('f_id').value = e.id; $('f_ns').value = e.ns;
+  const x = e.extra||{};
+  $('f_nutrition').value = x.nutrition ?? 4;
+  $('f_saturation').value = x.saturation || 'normal';
+  $('f_tooltype').value = x.tooltype || 'sword';
+  $('f_material').value = x.material || 'iron';
+  $('f_slot').value = x.slot || 'helmet';
+  $('f_prot').value = x.prot ?? 3;
+  $('f_gen').value = x.gen || 'none';
+  $('f_gen_min').value = x.genMin ?? -64;
+  $('f_gen_max').value = x.genMax ?? 64;
+  $('f_gen_freq').value = x.genFreq ?? 8;
+  $('f_count').value = x.count ?? 1;
+  $('f_health').value = x.health ?? 20;
+  $('f_speed').value = x.speed ?? 0.25;
+  $('f_hostile').value = x.hostile || 'false';
+  grid = x.grid ? JSON.parse(JSON.stringify(x.grid)) : Array(9).fill(null);
+  drops = x.drops ? JSON.parse(JSON.stringify(x.drops)) : [];
+  renderGrid(); renderDrops();
+  $('resultSlot').textContent = x.resultItem || 'tap';
+  pendingTexture = e.texture || null;
+  const p = $('texPreview');
+  if(pendingTexture){ p.src = pendingTexture; p.style.display='block'; } else p.style.display='none';
+  $('f_tex').value = '';
+  updateFields();
+  $('overlay').classList.add('open');
+}
+function closeEditor(){ $('overlay').classList.remove('open'); }
+
+function saveElement(){
+  const type = $('f_type').value;
+  const el = {
+    type, name: $('f_name').value.trim(),
+    id: $('f_id').value.trim().toLowerCase().replace(/\s+/g,'_'),
+    ns: $('f_ns').value.trim(), texture: pendingTexture || null, extra:{}
+  };
+  if(!el.name||!el.id||!el.ns){ alert('Fill name, id, namespace'); return; }
+  if(type==='food') el.extra = { nutrition:+$('f_nutrition').value, saturation:$('f_saturation').value };
+  if(type==='tool') el.extra = { tooltype:$('f_tooltype').value, material:$('f_material').value };
+  if(type==='armor') el.extra = { slot:$('f_slot').value, prot:+$('f_prot').value };
+  if(type==='entity') el.extra = { health:+$('f_health').value, speed:+$('f_speed').value, hostile:$('f_hostile').value };
+  if(type==='block') el.extra = { gen:$('f_gen').value, genMin:+$('f_gen_min').value, genMax:+$('f_gen_max').value, genFreq:+$('f_gen_freq').value, drops:JSON.parse(JSON.stringify(drops)) };
+  if(type==='recipe'){
+    if(!grid.filter(Boolean).length){ alert('Add ingredients'); return; }
+    const r = $('resultSlot').textContent;
+    if(r==='tap'){ alert('Set result'); return; }
+    el.extra = { grid:JSON.parse(JSON.stringify(grid)), resultItem:r, count:+$('f_count').value||1 };
+  }
+  if(editingIndex>=0) elements[editingIndex] = el; else elements.push(el);
+  save(); closeEditor(); render();
+}
+
+function render(){
+  const list = $('list');
+  if(!elements.length){ list.innerHTML='<div class="empty">Nothing yet — tap + Add Element</div>'; }
+  else {
+    list.innerHTML = elements.map((e,i)=>{
+      let sub='';
+      if(e.type==='block'&&e.extra) sub = `${e.extra.gen!=='none'?'⛏ ':'· '}${(e.extra.drops||[]).length} drops`;
+      if(e.type==='recipe'&&e.extra) sub = `→ ${e.extra.resultItem}`;
+      return `<div class="card">
+        <div class="card-head">
+          <div style="display:flex;align-items:center">
+            ${e.texture?`<img class="thumb" src="${e.texture}">`:'<div class="thumb"></div>'}
+            <div><div class="card-title">${e.name}</div><div style="font-size:.7rem;color:#777">${e.ns}:${e.id}</div></div>
+          </div>
+          <div class="card-type">${e.type}</div>
+        </div>
+        ${sub?`<div style="font-size:.72rem;color:#6c9;margin-top:6px">${sub}</div>`:''}
+        <div class="card-actions">
+          <button class="edit" onclick="openEditor(${i})">Edit</button>
+          <button class="del" onclick="removeEl(${i})">Delete</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  $('expBtn').disabled = !elements.length;
+}
+function removeEl(i){ if(confirm('Delete?')){ elements.splice(i,1); save(); render(); } }
+
+function uuid(){ return crypto.randomUUID(); }
+function dataURLtoU8(d){ const b = atob(d.split(',')[1]); const u = new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
+
+function buildShaped(el){
+  const g = el.extra.grid;
+  let minR=3,maxR=-1,minC=3,maxC=-1;
+  for(let r=0;r<3;r++)for(let c=0;c<3;c++) if(g[r*3+c]){
+    if(r<minR)minR=r;if(r>maxR)maxR=r;if(c<minC)minC=c;if(c>maxC)maxC=c;
+  }
+  if(maxR<0) return null;
+  const map={}, L='ABCDEFGHI'.split(''); let li=0;
+  const key={}, pattern=[];
+  for(let r=minR;r<=maxR;r++){
+    let row='';
+    for(let c=minC;c<=maxC;c++){
+      const cell=g[r*3+c];
+      if(!cell){ row+=' '; continue; }
+      if(!map[cell.item]) map[cell.item]=L[li++];
+      row+=map[cell.item];
+    }
+    pattern.push(row.replace(/\s+$/,''));
+  }
+  for(const it in map) key[map[it]]={item:it};
+  return {
+    format_version:'1.20.0',
+    'minecraft:recipe_shaped':{
+      description:{identifier:el.ns+':'+el.id},
+      tags:['crafting_table'],
+      pattern, key,
+      result:{item:el.extra.resultItem,count:el.extra.count}
+    }
+  };
+}
+
+async function exportAddon(){
+  if(!elements.length) return;
+  try{
+    const zip = new JSZip();
+    const bp = zip.folder('BP'), rp = zip.folder('RP');
+    const minV = [1,26,60];
+
+    bp.file('manifest.json', JSON.stringify({format_version:2,header:{name:'BP',description:'',uuid:uuid(),version:[1,0,0],min_engine_version:minV},modules:[{type:'data',uuid:uuid(),version:[1,0,0]}]},null,2));
+    rp.file('manifest.json', JSON.stringify({format_version:2,header:{name:'RP',description:'',uuid:uuid(),version:[1,0,0],min_engine_version:minV},modules:[{type:'resources',uuid:uuid(),version:[1,0,0]}]},null,2));
+    const ico='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    bp.file('pack_icon.png',ico,{base64:true}); rp.file('pack_icon.png',ico,{base64:true});
+
+    const itemTex={}, blockTex={};
+
+    for(const e of elements){
+      const id = e.ns+':'+e.id, x = e.extra||{};
+
+      if(['item','food','tool','armor'].includes(e.type)){
+        const comps = { 'minecraft:icon':{texture:e.id}, 'minecraft:display_name':{value:e.name}, 'minecraft:max_stack_size':64 };
+        if(e.type==='food'){
+          comps['minecraft:food'] = {nutrition:x.nutrition, saturation_modifier:x.saturation, can_always_eat:false};
+          comps['minecraft:use_animation'] = 'eat';
+        }
+        if(e.type==='tool'){
+          comps['minecraft:hand_equipped'] = true;
+          comps['minecraft:max_stack_size'] = 1;
+          comps['minecraft:durability'] = {max_durability:250};
+          comps['minecraft:digger'] = {use_efficiency:true, destroy_speed:8};
+          comps['minecraft:weapon'] = {damage: x.tooltype==='sword'?6:3};
+        }
+        if(e.type==='armor'){
+          comps['minecraft:armor'] = {protection:x.prot};
+          comps['minecraft:wearable'] = {slot:'slot.armor.'+x.slot, protection:x.prot};
+        }
+        bp.file('items/'+e.id+'.json', JSON.stringify({
+          format_version:'1.21.0',
+          'minecraft:item':{
+            description:{identifier:id, menu_category:{category:'equipment'}},
+            components:comps
+          }
+        },null,2));
+        itemTex[e.id] = {textures:'textures/items/'+e.id};
+        if(e.texture) rp.file('textures/items/'+e.id+'.png', dataURLtoU8(e.texture));
+      }
+
+      if(e.type==='block'){
+        const comps = {
+          'minecraft:geometry':'minecraft:geometry.full_block',
+          'minecraft:material_instances':{'*':{texture:e.id, render_method:'opaque'}},
+          'minecraft:destructible_by_mining':{seconds_to_destroy:1.0},
+          'minecraft:destructible_by_explosion':{explosion_resistance:3}
+        };
+        if((x.drops||[]).filter(d=>d.item).length){
+          comps['minecraft:loot'] = 'loot_tables/blocks/'+e.id+'.json';
+          const entries = x.drops.filter(d=>d.item).map(d=>({
+            type:'item', name:d.item,
+            weight: Math.max(1, d.chance||100),
+            functions:[{function:'set_count', count:{min:d.min||1, max:d.max||1}}]
+          }));
+          bp.file('loot_tables/blocks/'+e.id+'.json', JSON.stringify({pools:[{rolls:1, entries}]},null,2));
+        }
+        bp.file('blocks/'+e.id+'.json', JSON.stringify({
+          format_version:'1.21.80',
+          'minecraft:block':{ description:{identifier:id}, components:comps }
+        },null,2));
+        blockTex[e.id] = {textures:'textures/blocks/'+e.id};
+        if(e.texture) rp.file('textures/blocks/'+e.id+'.png', dataURLtoU8(e.texture));
+
+        if(x.gen && x.gen!=='none'){
+          const feat = e.id+'_feature';
+          bp.file('features/'+feat+'.json', JSON.stringify({
+            format_version:'1.20.0',
+            'minecraft:ore_feature':{
+              description:{identifier:e.ns+':'+feat},
+              count:x.genFreq||8,
+              replace_rules:[{places_block:e.id, may_replace:['minecraft:stone','minecraft:deepslate','minecraft:netherrack','minecraft:end_stone']}]
+            }
+          },null,2));
+          const tag = x.gen==='overworld'?'overworld':x.gen==='nether'?'nether':'the_end';
+          bp.file('feature_rules/'+e.id+'_rule.json', JSON.stringify({
+            format_version:'1.20.0',
+            'minecraft:feature_rules':{
+              description:{identifier:e.ns+':'+e.id+'_rule', places_feature:e.ns+':'+feat},
+              conditions:{ placement_pass:'underground_pass', 'minecraft:biome_filter':[{test:'has_biome_tag',operator:'==',value:tag}] },
+              distribution:{ iterations:1, coordinate_eval_order:'xz',
+                x:{distribution:'uniform',extent:[0,16]},
+                z:{distribution:'uniform',extent:[0,16]},
+                y:{distribution:'uniform',extent:[x.genMin??-64, x.genMax??64]}
+              }
+            }
+          },null,2));
+        }
+      }
+
+      if(e.type==='recipe'){
+        const rec = buildShaped(e);
+        if(rec) bp.file('recipes/'+e.id+'.json', JSON.stringify(rec,null,2));
+      }
+
+      if(e.type==='entity'){
+        const comps = {
+          'minecraft:health':{value:x.health,max:x.health},
+          'minecraft:movement':{value:x.speed},
+          'minecraft:movement.basic':{}, 'minecraft:navigation.walk':{},
+          'minecraft:physics':{}, 'minecraft:collision_box':{width:0.6,height:1.8},
+          'minecraft:behavior.melee_attack':{priority:2,reach_multiplier:1.5},
+          'minecraft:behavior.random_stroll':{priority:5,speed_multiplier:1}
+        };
+        if(x.hostile==='true') comps['minecraft:behavior.nearest_attackable_target'] = {priority:1,within_radius:16,entity_types:[{filters:{test:'is_family',value:'player'}}]};
+        bp.file('entities/'+e.id+'.json', JSON.stringify({
+          format_version:'1.20.0',
+          'minecraft:entity':{description:{identifier:id,is_spawnable:true,is_summonable:true},components:comps}
+        },null,2));
+      }
+    }
+
+    if(Object.keys(itemTex).length) rp.file('textures/item_texture.json', JSON.stringify({resource_pack_name:'vanilla',texture_name:'atlas.items',texture_data:itemTex},null,2));
+    if(Object.keys(blockTex).length) rp.file('textures/terrain_texture.json', JSON.stringify({resource_pack_name:'vanilla',texture_name:'atlas.terrain',padding:8,num_mip_levels:4,texture_data:blockTex},null,2));
+
+    const blob = await zip.generateAsync({type:'blob', mimeType:'application/zip'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'MyMod.mcaddon';
+    a.click();
+  } catch(err){ alert('Export failed: '+err.message); console.error(err); }
+}
+
+updateFields();
+</script>
+</body>
+</html>
